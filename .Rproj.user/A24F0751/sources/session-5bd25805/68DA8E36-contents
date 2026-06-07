@@ -1,0 +1,84 @@
+library(readr)
+library(dplyr)
+library(tidyr)
+library(MASS)
+library(pscl)
+library(car)
+library(performance)
+
+install.packages("VGAM")
+library(VGAM)
+
+data_awal <- read_csv("/Users/macbook/Perkuliahan/Skripsi/DATA/salinan.csv")
+
+data_awal$Suhu <- data_awal$Suhu - 273.15
+data_awal$Curah_hujan <- data_awal$Curah_hujan / 100
+
+data_ccf <- data_awal %>%
+  group_by(Tahun, Bulan) %>%
+  summarise(
+    Curah_hujan = mean(Curah_hujan, na.rm = TRUE),
+    Suhu = mean(Suhu, na.rm = TRUE),
+    Kelembapan = mean(Kelembapan, na.rm = TRUE),
+    Badan_air = sum(Badan_air, na.rm = TRUE),
+    WSD = sum(WSD, na.rm = TRUE),
+    WBD = sum(WBD, na.rm = TRUE),
+    WWD = sum(WWD, na.rm = TRUE),
+    WVD = sum(WVD, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    Bulan_num = match(
+      Bulan,
+      c("Januari","Februari","Maret","April","Mei","Juni",
+        "Juli","Agustus","September","Oktober","November","Desember")
+    )
+  ) %>%
+  arrange(Tahun, Bulan_num)
+
+
+
+data_ccf <- data_ccf %>%
+  arrange(Tahun, Bulan)
+
+all(diff(order(data_ccf$Tahun, data_ccf$Bulan)) == 1)
+
+# Variabel X
+library(tseries)
+adf.test(data_ccf$Curah_hujan)
+adf.test(data_ccf$Suhu)
+adf.test(data_ccf$Kelembapan)
+adf.test(data_ccf$Badan_air)
+
+# Variabel Y
+adf.test(data_ccf$WSD)
+adf.test(data_ccf$WBD)
+adf.test(data_ccf$WWD)
+adf.test(data_ccf$WVD)
+
+acf(data_ccf$Suhu,
+    main = "ACF WBD")
+
+ccf_ch <- ccf(
+  data_ccf$Badan_air,
+  data_ccf$WVD,
+  lag.max = 4,
+  main = "CCF Curah Hujan vs WBD",
+  xlab = "Lag (Bulan)",
+  ylab = "Cross Correlation"
+)
+
+df_ch <- dadf_ch <- dadf_ch <- data.frame(
+  Lag = as.numeric(ccf_ch$lag),
+  CCF = as.numeric(ccf_ch$acf)
+)
+print("Curah Hujan")
+print(df_ch)
+
+# Lag positif terbaik
+print(
+  df_ch[df_ch$Lag >= 0, ][
+    which.max(abs(df_ch[df_ch$Lag >= 0, ]$CCF)),
+  ]
+)
+
